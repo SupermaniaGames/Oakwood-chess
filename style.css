@@ -1748,3 +1748,82 @@ body[data-screen="friends"] .titlebar { display: none; }
 .conn-banner.hidden { display: none; }
 .conn-banner span { flex: 1; }
 .conn-banner .btn { flex: 0 0 auto; background: #fff; }
+
+/* Analyse a game (PGN) */
+.pgn-card { width: min(560px, calc(100% - 28px)); max-width: none; text-align: left; }
+.pgn-card h3 { margin: 0 0 4px; font-size: 1.3rem; }
+.pgn-text { width: 100%; box-sizing: border-box; margin: 8px 0; padding: 10px 12px; font: 0.82rem/1.45 ui-monospace, Menlo, Consolas, monospace; color: var(--parchment); background: var(--ink); border: 1px solid var(--panel-line); border-radius: 10px; resize: vertical; min-height: 130px; }
+.pgn-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.pgn-side { margin-left: auto; display: flex; align-items: center; gap: 6px; font-size: 0.82rem; color: var(--parchment-dim); }
+.pgn-side select { font: inherit; padding: 5px 6px; border-radius: 8px; border: 1px solid var(--panel-line); background: var(--panel); color: var(--parchment); }
+.pgn-actions { display: flex; gap: 10px; margin-top: 12px; }
+.pgn-actions .btn { flex: 1; }
+.pgn-file { cursor: pointer; }
+@media (min-width: 900px) { .home-link-wide { grid-column: 1 / -1; } }
+
+/* =====================================================================
+   Board colours. The theme is set on <html data-board>; every board reads these
+   variables, and so do the little swatches in the Board style dialog.
+   ===================================================================== */
+[data-board="green"]  { --sq-light: #F0EED2; --sq-dark: #769656; --sq-dark-deep: #5E7A44; }
+[data-board="wood"]   { --sq-light: #F0D9B5; --sq-dark: #B58863; --sq-dark-deep: #8F6A47; }
+[data-board="ocean"]  { --sq-light: #DEE3E6; --sq-dark: #8CA2AD; --sq-dark-deep: #6F8794; }
+[data-board="violet"] { --sq-light: #EFE9F6; --sq-dark: #8877B7; --sq-dark-deep: #6E5E9B; }
+
+/* "Board style" button on Home, and its dialog */
+.look-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; border: 1px solid var(--panel-line); background: var(--panel); color: var(--accent-bright); font: inherit; font-weight: 700; font-size: 0.85rem; cursor: pointer; box-shadow: 0 1px 2px rgba(36, 51, 38, 0.08); }
+.look-btn svg { width: 22px; height: 22px; }
+.look-btn-m { margin-left: auto; width: 42px; height: 42px; border-radius: 50%; padding: 0; }
+.look-btn-d { display: none; }
+@media (min-width: 900px) {
+  .look-btn-m { display: none; }
+  .look-btn-d { display: inline-flex; position: absolute; top: 14px; right: 16px; z-index: 2; padding: 8px 14px; border-radius: 999px; }
+  .look-btn-d:hover { border-color: var(--accent); }
+}
+.look-card { width: min(460px, calc(100% - 28px)); max-height: calc(100dvh - 28px); overflow-y: auto; text-align: left; }
+.look-card h3 { margin: 0 0 4px; font-size: 1.3rem; }
+.look-card .board-preview { margin-top: 48px; }
+.look-done { width: 100%; margin-top: 6px; }
+
+.theme-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 6px; }
+.theme-swatch {
+  display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px 4px 8px; font: inherit; color: var(--parchment); cursor: pointer;
+  background: var(--panel); border: 2px solid var(--panel-line); border-radius: 12px;
+}
+.theme-swatch b { font-size: 0.82rem; }
+.theme-swatch.active { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(71, 119, 71, 0.22); }
+.theme-swatch .sw { display: grid; grid-template-columns: 1fr 1fr; width: 50px; height: 50px; border-radius: 8px; overflow: hidden; box-shadow: 0 1px 3px rgba(36, 51, 38, 0.25); }
+.theme-swatch .sw i:nth-child(1), .theme-swatch .sw i:nth-child(4) { background: var(--sq-light); }
+.theme-swatch .sw i:nth-child(2), .theme-swatch .sw i:nth-child(3) { background: var(--sq-dark); }
+.pref-note { margin: 8px 0 0; font-size: 0.82rem; }
+.board-preview { display: grid; grid-template-columns: repeat(4, 1fr); width: min(100%, 260px); margin: 18px auto 14px; border-radius: 6px; }
+.board-preview.is-3d { transform: perspective(700px) rotateX(24deg); transform-origin: 50% 100%; transform-style: preserve-3d; box-shadow: 0 0 0 5px #8a5a33, 0 9px 0 5px #6b4425, 0 18px 16px rgba(0, 0, 0, 0.3); }
+.pv-sq { aspect-ratio: 1; display: flex; align-items: center; justify-content: center; position: relative; }
+.pv-sq.light { background: var(--sq-light); }
+.pv-sq.dark { background: var(--sq-dark); }
+.pv-sq .piece-svg { width: 82%; height: 82%; }
+.board-preview.is-3d .pv-sq { transform-style: preserve-3d; }
+
+/* =====================================================================
+   3D: lifelike pieces standing on a tilted board with a wooden edge — on the boards you
+   PLAY on (games, coach, puzzles). Game Review and Learn stay flat.
+   ===================================================================== */
+/* The piece graphic's box is taller than its square (65% above, 165% in all) so the whole picture sits
+   inside the box. (Content that merely overflowed it was cut off by the browser.) */
+.piece-svg.piece-3d { position: absolute; left: 0; top: -65%; width: 100%; height: 165%; overflow: visible; filter: none; }
+.board-preview.is-3d .piece-3d { transform: rotateX(-24deg); transform-origin: 50% 89.4%; }
+html[data-view="3d"] body[data-screen="game"] .board,
+html[data-view="3d"] body[data-screen="puzzle"] .board {
+  overflow: visible; border-radius: 6px; margin-left: auto; margin-right: auto; margin-bottom: 20px;
+  width: calc(var(--board-size) * 0.93); height: calc(var(--board-size) * 0.93);
+  transform: perspective(1100px) rotateX(27deg); transform-origin: 50% 100%; transform-style: preserve-3d;
+  box-shadow: 0 0 0 7px #8a5a33, 0 0 0 9px #5a3a1e, 0 13px 0 7px #6b4425, 0 28px 26px rgba(0, 0, 0, 0.38);
+}
+/* The squares sit a hair above the board's own plane, so a tap or a drop always finds the SQUARE under it
+   (squares in exactly the same plane as the board are picked unpredictably). */
+html[data-view="3d"] body[data-screen="game"] .board .sq,
+html[data-view="3d"] body[data-screen="puzzle"] .board .sq { transform-style: preserve-3d; transform: translateZ(1px); }
+html[data-view="3d"] body[data-screen="game"] .board .piece-3d,
+html[data-view="3d"] body[data-screen="puzzle"] .board .piece-3d { transform: rotateX(-27deg); transform-origin: 50% 89.4%; }
+/* dialogs must sit above the phone's floating Play button */
+#look-modal, #pgn-modal { z-index: 70; }
