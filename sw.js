@@ -1,4 +1,4 @@
-const CACHE_NAME = "oakwood-chess-v15";
+const CACHE_NAME = "oakwood-chess-v16";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -34,6 +34,18 @@ const APP_SHELL = [
   "./vendor/chess.js",
   "./vendor/peerjs.min.js",
   "./assets/chess-decoration.png",
+  "./assets/pieces3d/wp.png",
+  "./assets/pieces3d/wn.png",
+  "./assets/pieces3d/wb.png",
+  "./assets/pieces3d/wr.png",
+  "./assets/pieces3d/wq.png",
+  "./assets/pieces3d/wk.png",
+  "./assets/pieces3d/bp.png",
+  "./assets/pieces3d/bn.png",
+  "./assets/pieces3d/bb.png",
+  "./assets/pieces3d/br.png",
+  "./assets/pieces3d/bq.png",
+  "./assets/pieces3d/bk.png",
   "./assets/leaves-left.png",
   "./assets/leaves-right.png",
   "./assets/oakwood-logo.png",
