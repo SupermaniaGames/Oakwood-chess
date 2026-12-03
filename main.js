@@ -92,14 +92,77 @@ function describeConnError(err) {
   return "Connection problem: " + (type || err?.message || "unknown error");
 }
 
-function pieceElement(color, type) {
+// ---------- How boards look: colours and 2D / 3D ----------
+//
+// Colours are CSS variables chosen by <html data-board="…">. "3D" swaps the flat pieces for
+// lifelike ones (pictures of 3D models) and tilts the board — but only on the boards you play
+// on, so Game Review and the little Learn boards stay flat.
+
+const BOARD_THEMES = ["green", "wood", "ocean", "violet"];
+let boardTheme = localStorage.getItem("oakwood.boardTheme");
+if (!BOARD_THEMES.includes(boardTheme)) boardTheme = "green";
+let view3d = localStorage.getItem("oakwood.view") === "3d";
+const PLAY_SCREENS = ["game", "puzzle"]; // where 3D is used
+
+function applyBoardLook() {
+  const root = document.documentElement;
+  root.dataset.board = boardTheme;
+  root.dataset.view = view3d ? "3d" : "2d";
+}
+applyBoardLook();
+
+// The 3D pieces: one picture per piece (assets/pieces3d/wp.png …), defined once so every board can
+// <use> them. The numbers place the picture so the base sits on its square.
+const SPRITE3D = { w: 200, h: 377, feetX: 100.0, feetY: 344.33, baseW: 164.04 };
+(function define3dPieces() {
+  const svgns = "http://www.w3.org/2000/svg";
+  const holder = document.createElementNS(svgns, "svg");
+  holder.setAttribute("width", "0");
+  holder.setAttribute("height", "0");
+  holder.setAttribute("aria-hidden", "true");
+  holder.style.position = "absolute";
+  const defs = document.createElementNS(svgns, "defs");
+  const k = 27 / SPRITE3D.baseW; // the base fills about 68% of a square (a square is 40 wide)
+  for (const color of ["w", "b"]) {
+    for (const type of ["p", "n", "b", "r", "q", "k"]) {
+      const g = document.createElementNS(svgns, "g");
+      g.setAttribute("id", `${color}${type}3d`);
+      const img = document.createElementNS(svgns, "image");
+      img.setAttribute("href", `assets/pieces3d/${color}${type}.png`);
+      img.setAttribute("x", String(20 - SPRITE3D.feetX * k));
+      img.setAttribute("y", String(33 - SPRITE3D.feetY * k));
+      img.setAttribute("width", String(SPRITE3D.w * k));
+      img.setAttribute("height", String(SPRITE3D.h * k));
+      g.appendChild(img);
+      const hit = document.createElementNS(svgns, "rect"); // pieces ignore clicks, except this patch
+      hit.setAttribute("x", "7");
+      hit.setAttribute("y", "5");
+      hit.setAttribute("width", "26");
+      hit.setAttribute("height", "32");
+      hit.setAttribute("fill", "transparent");
+      hit.setAttribute("pointer-events", "all");
+      g.appendChild(hit);
+      defs.appendChild(g);
+    }
+  }
+  holder.appendChild(defs);
+  document.body.appendChild(holder);
+})();
+
+function pieceElement(color, type, force3d = false) {
   const svgns = "http://www.w3.org/2000/svg";
   const svg = document.createElementNS(svgns, "svg");
   svg.setAttribute("viewBox", "0 0 40 40");
   svg.setAttribute("class", "piece-svg");
+  const use3d = force3d || (view3d && PLAY_SCREENS.includes(document.body.dataset.screen));
+  if (use3d) {
+    svg.classList.add("piece-3d");
+    svg.setAttribute("viewBox", "0 -26 40 66"); // taller than the square: the whole picture fits inside its own box
+  }
+  const id = `#${color}${type}${use3d ? "3d" : ""}`;
   const use = document.createElementNS(svgns, "use");
-  use.setAttributeNS("http://www.w3.org/1999/xlink", "href", `#${color}${type}`);
-  use.setAttribute("href", `#${color}${type}`);
+  use.setAttributeNS("http://www.w3.org/1999/xlink", "href", id);
+  use.setAttribute("href", id);
   svg.appendChild(use);
   return svg;
 }
@@ -766,6 +829,14 @@ function canDragOnThisBoard() {
 }
 
 function squareUnder(x, y) {
+  // In 3D a tall piece from the row in front can stand over part of the square behind it.
+  // For where a dragged piece lands, the square on the board at that spot wins, not the piece.
+  if (view3d && PLAY_SCREENS.includes(document.body.dataset.screen)) {
+    for (const node of document.elementsFromPoint(x, y)) {
+      if (node.matches && node.matches("#board .sq")) return node;
+    }
+    return null;
+  }
   const hit = document.elementFromPoint(x, y);
   const sq = hit && hit.closest ? hit.closest("#board .sq") : null;
   return sq || null;
@@ -3011,6 +3082,7 @@ document.querySelectorAll("[data-mgo]").forEach((b) => {
   b.addEventListener("click", () => {
     const go = b.dataset.mgo;
     if (go === "coach") el("btn-coach-home").click();
+    else if (go === "pgn") openPgnModal();
     else setMobileView(go);
   });
 });
@@ -3535,6 +3607,149 @@ el("watch-chip").addEventListener("click", async () => {
   await copyWatchLink(label, "Watch");
 });
 
+
+
+// ---------- Analyse a pasted game (PGN) ----------
+// Paste a game from chess.com / Lichess and send it to the same Game Review the
+// famous games use.
+
+function openPgnModal() {
+  el("pgn-error").classList.add("hidden");
+  el("pgn-modal").classList.remove("hidden");
+  el("pgn-text").focus();
+}
+function closePgnModal() {
+  el("pgn-modal").classList.add("hidden");
+}
+
+// Returns { moves, whiteName, blackName, pgn, games } or { error }.
+function parsePgnText(raw) {
+  const text = String(raw || "").trim();
+  if (!text) return { error: "Paste a game first (the whole PGN, with the moves)." };
+  // Several games pasted together: use the first one.
+  const parts = text.split(/\r?\n\s*\r?\n(?=\[Event )/);
+  const chess = new Chess();
+  try {
+    chess.loadPgn(parts[0]);
+  } catch (err) {
+    const msg = String((err && err.message) || "");
+    const bad = msg.match(/Invalid move in PGN: (\S+)/);
+    // Text with no move numbers at all isn't a game, so don't blame a "move".
+    const looksLikeMoves = /\b\d+\s*\.(\.\.)?\s*[KQRBNOa-h]/.test(text);
+    return {
+      error:
+        bad && looksLikeMoves
+          ? `Couldn't read the move “${bad[1]}”. Check that the whole PGN was copied, including every move.`
+          : "That doesn't look like a PGN. Copy the full game text (headers and moves) and paste it here.",
+    };
+  }
+  const header = chess.header();
+  if (header.SetUp === "1" || header.FEN) return { error: "Games that start from a custom position can't be analysed yet." };
+  const moves = chess.history({ verbose: true });
+  if (moves.length < 2) return { error: "That game has no moves to analyse." };
+  if (moves.length > 400) return { error: "That game is longer than 400 moves, which is too long to analyse." };
+  const name = (v, fallback) => (v && v !== "?" && v !== "-" ? String(v) : fallback);
+  return { moves, whiteName: name(header.White, "White"), blackName: name(header.Black, "Black"), pgn: chess.pgn(), games: parts.length };
+}
+
+function analysePastedGame() {
+  const r = parsePgnText(el("pgn-text").value);
+  const err = el("pgn-error");
+  if (r.error) {
+    err.textContent = r.error;
+    err.classList.remove("hidden");
+    return;
+  }
+  closePgnModal();
+  replayEntry = { pgn: r.pgn, whiteName: r.whiteName, blackName: r.blackName };
+  reviewReturn = "home";
+  showScreen("review");
+  review.open({ moves: r.moves, whiteName: r.whiteName, blackName: r.blackName, orientation: el("pgn-side").value === "b" ? "b" : "w", side: null });
+}
+
+el("btn-pgn-go").addEventListener("click", analysePastedGame);
+el("btn-pgn-cancel").addEventListener("click", closePgnModal);
+el("btn-home-analyse").addEventListener("click", openPgnModal);
+el("pgn-modal").addEventListener("click", (e) => {
+  if (e.target === el("pgn-modal")) closePgnModal();
+});
+el("btn-pgn-paste").addEventListener("click", async () => {
+  try {
+    el("pgn-text").value = await navigator.clipboard.readText();
+  } catch {
+    const err = el("pgn-error");
+    err.textContent = "Your browser didn't allow reading the clipboard. Long-press in the box and choose Paste instead.";
+    err.classList.remove("hidden");
+  }
+});
+el("pgn-file").addEventListener("change", async (e) => {
+  const file = e.target.files && e.target.files[0];
+  if (!file) return;
+  el("pgn-text").value = await file.text();
+  e.target.value = "";
+});
+
+
+// ---------- Board style: colours and 2D / 3D (dialog opened from Home) ----------
+
+function renderBoardPrefs() {
+  document.querySelectorAll("#board-prefs .theme-swatch").forEach((b) => {
+    const on = b.dataset.board === boardTheme;
+    b.classList.toggle("active", on);
+    b.setAttribute("aria-checked", String(on));
+  });
+  document.querySelectorAll("#style-switch button").forEach((b) => {
+    const on = b.dataset.view === (view3d ? "3d" : "2d");
+    b.classList.toggle("active", on);
+    b.setAttribute("aria-checked", String(on));
+  });
+  // a small live preview, drawn the same way as the real boards
+  const box = el("board-preview");
+  box.replaceChildren();
+  box.classList.toggle("is-3d", view3d);
+  ["wk", "bq", "wn", "bp", "wp", "bn", "bk", "wq"].forEach((code, i) => {
+    const dark = ((i % 4) + Math.floor(i / 4)) % 2 === 1;
+    const sq = mk("div", "pv-sq " + (dark ? "dark" : "light"));
+    sq.append(pieceElement(code[0], code[1], view3d));
+    box.append(sq);
+  });
+}
+
+function setBoardTheme(theme) {
+  if (!BOARD_THEMES.includes(theme)) return;
+  boardTheme = theme;
+  localStorage.setItem("oakwood.boardTheme", theme);
+  applyBoardLook();
+  renderBoardPrefs();
+}
+
+function setView3d(on) {
+  view3d = !!on;
+  localStorage.setItem("oakwood.view", view3d ? "3d" : "2d");
+  applyBoardLook();
+  renderBoardPrefs();
+  render(); // redraw whatever board is showing
+}
+
+function openLookModal() {
+  renderBoardPrefs();
+  el("look-modal").classList.remove("hidden");
+}
+function closeLookModal() {
+  el("look-modal").classList.add("hidden");
+}
+el("btn-look-m").addEventListener("click", openLookModal);
+el("btn-look-d").addEventListener("click", openLookModal);
+el("btn-look-done").addEventListener("click", closeLookModal);
+el("look-modal").addEventListener("click", (e) => {
+  if (e.target === el("look-modal")) closeLookModal();
+});
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && !el("look-modal").classList.contains("hidden")) closeLookModal();
+});
+document.querySelectorAll("#board-prefs .theme-swatch").forEach((b) => b.addEventListener("click", () => setBoardTheme(b.dataset.board)));
+document.querySelectorAll("#style-switch button").forEach((b) => b.addEventListener("click", () => setView3d(b.dataset.view === "3d")));
+renderBoardPrefs();
 
 // ---------- Friends and challenges (need the shared database) ----------
 
