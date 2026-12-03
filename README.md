@@ -285,6 +285,23 @@ Everything about your identity now lives under the **Account** tab:
 - Without Firebase configured, all of this still works exactly as before —
   purely local, no account, no shared leaderboard.
 
+## Analyse a game from chess.com (paste a PGN)
+
+You can review **any** game, not just ones played here: copy its PGN (on chess.com: open
+the game, *Share* → *PGN* → copy; Lichess has a similar button) and paste it in.
+
+- **Where:** on the phone, **Play → Analyse a Game**; on desktop, the **Analyse a game**
+  card on Home. A dialog opens: paste the text (or **Paste** / **Open file…** for a `.pgn`),
+  choose **White's side** or **Black's side** for the board, and press **Analyse**.
+- It opens in the normal **Game Review** (coach, Stockfish, move labels, accuracy), with
+  the players' names from the PGN. Back returns to Home.
+- It copes with what chess.com adds: clock comments (`{[%clk …]}`), annotations (`$1`),
+  and side variations (the main line is used). If several games are pasted together the
+  first is analysed.
+- **Messages:** an empty box, text that isn't a PGN, a move that can't be read (it names
+  the move), a game with no moves, and games over 400 moves each give a clear message.
+- **Not supported yet:** games that start from a custom position (a `[FEN]` header).
+
 ## Game Review
 
 After a game you played (local, vs computer or online) a **Review** button
@@ -481,6 +498,22 @@ spectator analysis board, Retry and the puzzles.
   button, with a faint king-and-knight drawing behind), and soft oak-leaf
   corners sit behind Home, Learn, Watch and Account. Their art is in `assets/`;
   the drawing's strength is `.chess-decoration { opacity }` in `style.css`.
+- **Board style (colours and 2D / 3D).** The **board button** on Home (top right of the
+  phone Home; labelled *Board style* in the desktop hero) opens a dialog with four board
+  colour sets — **Green** (the default), **Wood**, **Ocean** and **Violet** — a **2D / 3D**
+  switch, and a live preview. The choice is saved on that device and applies to every board
+  in the app at once (games, coach, puzzles, review, Learn).
+  - **3D** replaces the flat pieces with lifelike ones and tilts the board in perspective
+    on a wooden frame, on the boards you **play** on (games, Play Coach, puzzles). Game
+    Review and the small Learn boards stay flat so every square is easy to read. Tapping a
+    piece selects it, and dragging works; a dragged piece lands on the *board square* under
+    your finger, even where a tall piece in front stands over it.
+  - The 3D pieces are twelve small pictures in `assets/pieces3d/` (`wp.png` … `bk.png`),
+    rendered once from 3D models (about 75 KB in all, cached for offline play). To use
+    your own, replace those files and keep the same names and a shared canvas; the
+    numbers that place them on a square are `SPRITE3D` in `main.js`.
+  - The colour sets are CSS variables (`[data-board="wood"] { --sq-light … }`) at the end of
+    `style.css`; add another set there and a swatch button in `index.html`.
 
 
 ## If you left the app to share the code and it broke
@@ -826,6 +859,7 @@ firebase-config.js  Your Firebase project config (edit this — see above)
 manifest.json     PWA manifest (name, icons, colors)
 sw.js             Service worker — offline app-shell caching
 assets/           Home hero art: logo, king-and-knight drawing, oak-leaf corners
+assets/pieces3d/  The twelve 3D piece pictures used by the 3D board style (wp.png … bk.png)
 icons/            App icons (normal + maskable), favicon, coach faces — see below
 vendor/chess.js   Move generation & rules (chess.js, vendored, MIT/BSD)
 vendor/peerjs.min.js   WebRTC peer connections (PeerJS, vendored, MIT)
